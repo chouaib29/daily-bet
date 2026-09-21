@@ -6,7 +6,7 @@ import styles from "./bets.module.css";
 import competitionStyles from "./competitions.module.css";
 
 type Bet = { team: string; market: string; odd: number; match: string; eventId: string; selectionIndex: number };
-type PlacedBet = { id: string; match_label: string; selection: string; market: string; odds: number; stake: number; status: string; created_at: string };
+type PlacedBet = { id: string; match_label: string; selection: string; market: string; odds: number; stake: number; status: string; final_score: string | null; created_at: string };
 type Game = { id: string; league: string; kickoff: string; home: string; away: string; bookmaker: string; odds: number[] };
 const competitions = [
   { label: "Ligue des Champions", keys: ["champions", "uefa champions"] },
@@ -49,8 +49,10 @@ export default function Home() {
       const { data: profile } = await supabase.from("profiles").select("pseudo,coins").eq("id", data.user.id).single();
       setPseudo(profile?.pseudo ?? data.user.email?.split("@")[0] ?? "Joueur");
       if (profile?.coins !== undefined) setCoins(profile.coins);
-      const { data: bets } = await supabase.from("bets").select("id,match_label,selection,market,odds,stake,status,created_at").order("created_at", { ascending: false });
-      setPlacedBets((bets ?? []) as PlacedBet[]);
+      const session = await supabase.auth.getSession();
+      if (!session.data.session) return;
+      const response = await fetch("/api/bets", { headers: { Authorization: `Bearer ${session.data.session.access_token}` }, cache: "no-store" });
+      if (response.ok) setPlacedBets((await response.json()) as PlacedBet[]);
     });
   }, []);
   function choose(game: Game, index: number) {
@@ -68,7 +70,7 @@ export default function Home() {
     const response = await fetch("/api/bets", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionData.session.access_token}` }, body: JSON.stringify({ eventId: bet.eventId, selectionIndex: bet.selectionIndex, stake: amount }) });
     const result = await response.json();
     if (!response.ok) return setNotice(result.message ?? "Impossible d’enregistrer ce pari.");
-    setPlacedBets((current) => [{ id: result.id, match_label: bet.match, selection: bet.team, market: bet.market, odds: bet.odd, stake: amount, status: "pending", created_at: new Date().toISOString() }, ...current]);
+    setPlacedBets((current) => [{ id: result.id, match_label: bet.match, selection: bet.team, market: bet.market, odds: bet.odd, stake: amount, status: "pending", final_score: null, created_at: new Date().toISOString() }, ...current]);
     setCoins(result.coins); setNotice("Pari enregistré dans ton compte ! Bonne chance ⚽"); setBet(null); setStake("50");
   }
   return <main>

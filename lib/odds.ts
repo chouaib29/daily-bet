@@ -3,6 +3,10 @@ export type OddsEvent = {
   id: string; sport_title: string; commence_time: string; home_team: string; away_team: string;
   bookmakers: { title: string; markets: { key: string; outcomes: OddsOutcome[] }[] }[];
 };
+export type ScoreEvent = {
+  id: string; home_team: string; away_team: string; completed: boolean;
+  scores: { name: string; score: string }[] | null;
+};
 
 const SPORTS = ["soccer_epl", "soccer_france_ligue_one", "soccer_spain_la_liga", "soccer_italy_serie_a", "soccer_germany_bundesliga", "soccer_uefa_champs_league"];
 
@@ -18,4 +22,17 @@ export async function getLiveOddsEvents() {
   }));
   const now = Date.now();
   return lists.flat().filter((event) => new Date(event.commence_time).getTime() > now);
+}
+
+export async function getCompletedScores() {
+  const apiKey = process.env.ODDS_API_KEY;
+  if (!apiKey) throw new Error("ODDS_API_KEY manquante");
+  const lists = await Promise.all(SPORTS.map(async (sport) => {
+    const url = new URL(`https://api.the-odds-api.com/v4/sports/${sport}/scores`);
+    url.searchParams.set("apiKey", apiKey); url.searchParams.set("daysFrom", "3");
+    const response = await fetch(url, { cache: "no-store" });
+    if (!response.ok) return [] as ScoreEvent[];
+    return response.json() as Promise<ScoreEvent[]>;
+  }));
+  return lists.flat().filter((event) => event.completed && event.scores?.length === 2);
 }
