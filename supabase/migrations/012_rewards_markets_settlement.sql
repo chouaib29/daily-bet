@@ -1,5 +1,5 @@
 -- DailyBet : bonus quotidien, rebond, nouveaux marchés et règlement fiable des paris.
--- À exécuter dans le SQL Editor de Supabase après les migrations 001 à 007.
+-- À exécuter dans le SQL Editor de Supabase après les migrations 001 à 011. Si tu l’as déjà exécutée sous son ancien nom (008_rewards_markets_settlement.sql), inutile de la relancer.
 
 -- 1. Nouvelles colonnes sur les paris -------------------------------------------------
 -- selection_key : identifiant technique de la sélection ("1x2:home", "over_under:over:2.5", "score_exact:2-1"…)
