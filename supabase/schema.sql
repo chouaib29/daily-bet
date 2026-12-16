@@ -3,6 +3,7 @@ create table public.profiles (
   id uuid primary key references auth.users on delete cascade,
   pseudo text unique not null,
   coins integer not null default 1000 check (coins >= 0),
+  is_admin boolean not null default false,
   last_daily_bonus_at timestamptz,
   rebound_count integer not null default 0,
   created_at timestamptz not null default now()
@@ -10,12 +11,23 @@ create table public.profiles (
 
 create table public.matches (
   id uuid primary key default gen_random_uuid(),
-  api_id integer unique not null,
+  api_id integer unique,
+  external_id text unique,
   home_team text not null,
   away_team text not null,
   kickoff timestamptz not null,
   status text not null default 'scheduled' check (status in ('scheduled','finished','cancelled')),
-  final_score jsonb
+  final_score jsonb,
+  sport_title text,
+  bookmaker text,
+  odds jsonb,
+  updated_at timestamptz not null default now()
+);
+
+create table public.odds_refresh_state (
+  id integer primary key check (id = 1),
+  last_refreshed_at timestamptz,
+  refreshing_until timestamptz
 );
 
 create table public.bets (
@@ -71,8 +83,12 @@ select id, pseudo, coins, rank() over (order by coins desc) as rank
 from public.profiles;
 
 alter table public.profiles enable row level security;
+alter table public.matches enable row level security;
+alter table public.odds_refresh_state enable row level security;
 alter table public.bets enable row level security;
 alter table public.transactions enable row level security;
+revoke all on public.matches from public, anon, authenticated;
+revoke all on public.odds_refresh_state from public, anon, authenticated;
 create policy "profiles are readable" on public.profiles for select using (true);
 create policy "users read own bets" on public.bets for select using (auth.uid() = user_id);
 create policy "users read own transactions" on public.transactions for select using (auth.uid() = user_id);

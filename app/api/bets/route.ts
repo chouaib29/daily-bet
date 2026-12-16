@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const { data, error } = await userClient.from("bets").select("id,match_label,selection,market,odds,stake,status,final_score,created_at").eq("user_id", userData.user.id).order("created_at", { ascending: false });
+  const { data, error } = await userClient.from("bets").select("id,match_ref,match_label,selection,market,odds,stake,status,final_score,created_at").eq("user_id", userData.user.id).order("created_at", { ascending: false });
   if (error) return NextResponse.json({ message: error.message }, { status: 400 });
   return NextResponse.json((data ?? []).map((placedBet) => ({
     ...placedBet,

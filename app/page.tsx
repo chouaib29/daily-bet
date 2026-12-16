@@ -24,37 +24,97 @@ export default function Home() {
   const [notice, setNotice] = useState("");
   const [games, setGames] = useState<Game[]>([]);
   const [feedStatus, setFeedStatus] = useState("Chargement des cotes réelles…");
+  const [refreshingOdds, setRefreshingOdds] = useState(false);
+  const [lastOddsUpdate, setLastOddsUpdate] = useState<string | null>(null);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [pseudo, setPseudo] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [placedBets, setPlacedBets] = useState<PlacedBet[]>([]);
   const [showMyBets, setShowMyBets] = useState(false);
   const [selectedCompetition, setSelectedCompetition] = useState("Toutes les ligues");
+  const [matchPage, setMatchPage] = useState(1);
+  const matchesPerPage = 5;
   const payout = useMemo(() => (Number(stake || 0) * (bet?.odd || 0)).toFixed(0), [stake, bet]);
-  const visibleGames = useMemo(() => selectedCompetition === "Toutes les ligues" ? games : games.filter((game) => {
+  const filteredGames = useMemo(() => selectedCompetition === "Toutes les ligues" ? games : games.filter((game) => {
     const competition = competitions.find((item) => item.label === selectedCompetition);
     return competition?.keys.some((key) => game.league.toLowerCase().includes(key)) ?? false;
   }), [games, selectedCompetition]);
+  const pageCount = Math.max(1, Math.ceil(filteredGames.length / matchesPerPage));
+  const visibleGames = useMemo(() => filteredGames.slice((matchPage - 1) * matchesPerPage, matchPage * matchesPerPage), [matchPage, filteredGames]);
   useEffect(() => {
     fetch("/api/odds").then(async (response) => {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message);
       setGames(data.matches);
+      setLastOddsUpdate(data.lastUpdatedAt ?? null);
       setFeedStatus(data.matches.length ? "" : "Aucune cote disponible pour le moment.");
     }).catch((error: Error) => setFeedStatus(error.message || "Les cotes ne sont pas disponibles."));
   }, []);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setNotificationsEnabled(localStorage.getItem("dailybet_notifications") === "true" && Notification.permission === "granted");
+  }, []);
+  useEffect(() => {
+    if (!notificationsEnabled) return;
+    const timers = games.map((game) => {
+      const delay = new Date(game.kickoff).getTime() - Date.now() - 15 * 60 * 1000;
+      if (delay <= 0 || delay > 86_400_000) return null;
+      return window.setTimeout(() => new Notification("DailyBet · coup d’envoi bientôt", { body: `${game.home} — ${game.away} commence dans 15 minutes.` }), delay);
+    }).filter((timer): timer is number => timer !== null);
+    return () => timers.forEach(window.clearTimeout);
+  }, [games, notificationsEnabled]);
+  async function enableNotifications() {
+    if (!("Notification" in window)) return;
+    const permission = await Notification.requestPermission();
+    const enabled = permission === "granted";
+    setNotificationsEnabled(enabled);
+    localStorage.setItem("dailybet_notifications", String(enabled));
+  }
+  async function refreshOdds() {
+    setRefreshingOdds(true);
+    try {
+      const response = await fetch("/api/odds", { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message);
+      setGames(data.matches);
+      setLastOddsUpdate(data.lastUpdatedAt ?? null);
+      setFeedStatus(data.matches.length ? "" : "Aucune cote disponible pour le moment.");
+    } catch (error) {
+      setFeedStatus(error instanceof Error ? error.message : "Impossible de mettre à jour les cotes.");
+    } finally {
+      setRefreshingOdds(false);
+    }
+  }
   useEffect(() => {
     if (!hasSupabaseConfig()) return;
     const supabase = createClient();
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) return;
-      const { data: profile } = await supabase.from("profiles").select("pseudo,coins").eq("id", data.user.id).single();
+      const { data: profile } = await supabase.from("profiles").select("pseudo,coins,is_admin").eq("id", data.user.id).single();
       setPseudo(profile?.pseudo ?? data.user.email?.split("@")[0] ?? "Joueur");
+      setIsAdmin(profile?.is_admin === true);
       if (profile?.coins !== undefined) setCoins(profile.coins);
       const session = await supabase.auth.getSession();
       if (!session.data.session) return;
       const response = await fetch("/api/bets", { headers: { Authorization: `Bearer ${session.data.session.access_token}` }, cache: "no-store" });
-      if (response.ok) setPlacedBets((await response.json()) as PlacedBet[]);
+      if (response.ok) {
+        const history = (await response.json()) as PlacedBet[];
+        let previous: Record<string, string> = {};
+        try {
+          const storedStatuses = localStorage.getItem("dailybet_bet_statuses");
+          if (storedStatuses) previous = JSON.parse(storedStatuses) as Record<string, string>;
+        } catch {
+          localStorage.removeItem("dailybet_bet_statuses");
+        }
+        if (notificationsEnabled && "Notification" in window && Notification.permission === "granted") history.forEach((placedBet) => {
+          if (previous[placedBet.id] && previous[placedBet.id] !== placedBet.status && placedBet.status !== "pending") new Notification(`DailyBet · pari ${placedBet.status === "won" ? "gagné" : "perdu"}`, { body: `${placedBet.match_label.split("\n")[0]} · ${placedBet.final_score ?? "Résultat disponible"}` });
+        });
+        localStorage.setItem("dailybet_bet_statuses", JSON.stringify(Object.fromEntries(history.map((placedBet) => [placedBet.id, placedBet.status]))));
+        setPlacedBets(history);
+      }
     });
-  }, []);
+  }, [notificationsEnabled]);
+  useEffect(() => { setMatchPage(1); }, [selectedCompetition]);
   function choose(game: Game, index: number) {
     const labels = [game.home, "Match nul", game.away];
     setBet({ team: labels[index], market: "Résultat du match", odd: game.odds[index], match: `${game.home} — ${game.away}`, eventId: game.id, selectionIndex: index }); setNotice("");
@@ -73,10 +133,10 @@ export default function Home() {
     setPlacedBets((current) => [{ id: result.id, match_label: bet.match, selection: bet.team, market: bet.market, odds: bet.odd, stake: amount, status: "pending", final_score: null, created_at: new Date().toISOString() }, ...current]);
     setCoins(result.coins); setNotice("Pari enregistré dans ton compte ! Bonne chance ⚽"); setBet(null); setStake("50");
   }
-  return <main>
+  return <main>{!showMyBets && <div className="odds-tools"><button className="odds-refresh" onClick={refreshOdds} disabled={refreshingOdds}>{refreshingOdds ? "Mise à jour…" : "Mettre à jour les cotes"}</button>{lastOddsUpdate && <small>Dernière mise à jour : {new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(lastOddsUpdate))}</small>}</div>}{pseudo && <button className="notifications-toggle" onClick={enableNotifications}>{notificationsEnabled ? "Notifications activées" : "Activer les notifications"}</button>}{!showMyBets && !feedStatus && pageCount > 1 && <div className="pagination"><button disabled={matchPage === 1} onClick={() => setMatchPage((page) => page - 1)}>←</button><span>Page {matchPage} / {pageCount}</span><button disabled={matchPage === pageCount} onClick={() => setMatchPage((page) => page + 1)}>→</button></div>}
     <header className="topbar">
       <a className="brand" href="#"><span className="brand-ball">◉</span>DAILY<span>BET</span></a>
-      <nav><a className="active" href="#matches">Matchs</a><a href="/leaderboard">Classement</a><a href={pseudo ? "/profile" : "/auth"}>{pseudo ? "Mon profil" : "Connexion"}</a></nav>
+      <nav><a className="active" href="#matches">Matchs</a><a href="/leaderboard">Classement</a><a href={pseudo ? "/profile" : "/auth"}>{pseudo ? "Mon profil" : "Connexion"}</a>{isAdmin && <a className="admin-link" href="/admin">Admin</a>}</nav>
       <div className="wallet"><span>◈</span><b>{coins.toLocaleString("fr-FR")}</b><small>coins</small></div>
       <a className="avatar" href={pseudo ? "/profile" : "/auth"} title={pseudo ?? "Se connecter"} aria-label={pseudo ? `Profil de ${pseudo}` : "Se connecter"}>{pseudo ? pseudo.slice(0, 2).toUpperCase() : "?"}</a>
     </header>
