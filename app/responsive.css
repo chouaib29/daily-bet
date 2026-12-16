@@ -1,0 +1,99 @@
+@media (max-width: 700px) {
+  .topbar {
+    height: auto;
+    min-height: 64px;
+    padding: 14px 18px;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .topbar nav {
+    order: 3;
+    display: flex;
+    flex-basis: 100%;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .topbar nav a {
+    font-size: 12px;
+  }
+
+  .wallet {
+    margin-left: auto;
+    padding-left: 12px;
+  }
+
+  .hero {
+    min-height: 520px;
+    padding: 34px 20px 0;
+    display: block;
+  }
+
+  .hero > div:first-child {
+    width: 100%;
+    max-width: 360px;
+  }
+
+  .hero h1 {
+    font-size: 38px;
+  }
+
+  .hero-art {
+    position: absolute !important;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: 100% !important;
+    height: 260px;
+    opacity: 1;
+    background: linear-gradient(180deg, #07111c00 0%, #07111caa 45%, #07111c 100%), url('/stadium.webp') center/cover;
+  }
+
+  .glow-ball {
+    font-size: 88px;
+    right: auto;
+    left: 8%;
+    top: 52px;
+  }
+
+  .floating-card {
+    right: 8%;
+    bottom: 22px;
+    width: 166px;
+    padding: 12px 14px;
+  }
+
+  .odds-tools,
+  .notifications-toggle {
+    position: static;
+    margin: 12px 18px 0;
+  }
+
+  .odds-tools {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .notifications-toggle {
+    display: block;
+    margin-top: 8px;
+  }
+
+  .content {
+    display: block;
+    padding: 28px 18px 45px;
+  }
+
+  .content > aside:first-child {
+    display: none;
+  }
+
+  .section-head {
+    display: block;
+  }
+
+  .section-head .outline {
+    margin-top: 12px;
+  }
+}

@@ -9,15 +9,17 @@ export type ScoreEvent = {
 };
 
 export const SCORES_WINDOW_DAYS = 3;
-const SPORTS = ["soccer_epl", "soccer_france_ligue_one", "soccer_spain_la_liga", "soccer_italy_serie_a", "soccer_germany_bundesliga", "soccer_uefa_champs_league"];
+const SPORTS = ["soccer_epl", "soccer_france_ligue_one", "soccer_spain_la_liga", "soccer_uefa_champs_league"];
+const ODDS_CACHE_SECONDS = 86_400;
+const SCORES_CACHE_SECONDS = 43_200;
 
-export async function getLiveOddsEvents() {
+export async function getLiveOddsEvents(fresh = false) {
   const apiKey = process.env.ODDS_API_KEY;
   if (!apiKey) throw new Error("ODDS_API_KEY manquante");
   const lists = await Promise.all(SPORTS.map(async (sport) => {
     const url = new URL(`https://api.the-odds-api.com/v4/sports/${sport}/odds`);
     url.searchParams.set("apiKey", apiKey); url.searchParams.set("regions", "eu"); url.searchParams.set("markets", "h2h,totals"); url.searchParams.set("oddsFormat", "decimal");
-    const response = await fetch(url, { next: { revalidate: 43_200 } });
+    const response = await fetch(url, fresh ? { cache: "no-store" } : { next: { revalidate: ODDS_CACHE_SECONDS } });
     if (!response.ok) return [] as OddsEvent[];
     return response.json() as Promise<OddsEvent[]>;
   }));
@@ -30,9 +32,8 @@ export async function getCompletedScores() {
   if (!apiKey) throw new Error("ODDS_API_KEY manquante");
   const lists = await Promise.all(SPORTS.map(async (sport) => {
     const url = new URL(`https://api.the-odds-api.com/v4/sports/${sport}/scores`);
-    url.searchParams.set("apiKey", apiKey); url.searchParams.set("daysFrom", "3");
-    // Les scores sont partagés entre tous les règlements pendant 10 minutes pour économiser les crédits API.
-    const response = await fetch(url, { next: { revalidate: 600 } });
+    url.searchParams.set("apiKey", apiKey); url.searchParams.set("daysFrom", String(SCORES_WINDOW_DAYS));
+    const response = await fetch(url, { next: { revalidate: SCORES_CACHE_SECONDS } });
     if (!response.ok) return [] as ScoreEvent[];
     return response.json() as Promise<ScoreEvent[]>;
   }));

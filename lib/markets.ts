@@ -120,3 +120,17 @@ export function isWinningSelection(selectionKey: string, homeGoals: number, away
   }
   return null;
 }
+
+type StoredMatch = { home_team: string; away_team: string; odds: number[] | null; offers: Offer[] | null };
+
+/** Cotes d'un match enregistré dans Supabase. Les matchs mis en cache avant l'ajout des nouveaux marchés n'ont que le 1X2. */
+export function offersFromStoredMatch(match: StoredMatch): Offer[] {
+  if (Array.isArray(match.offers) && match.offers.length) return match.offers;
+  const [home, draw, away] = match.odds ?? [];
+  if (!home || !draw || !away) return [];
+  return [
+    { key: "1x2:home", market: "1x2", label: match.home_team, short: "1", odds: Number(home) },
+    { key: "1x2:draw", market: "1x2", label: "Match nul", short: "N", odds: Number(draw) },
+    { key: "1x2:away", market: "1x2", label: match.away_team, short: "2", odds: Number(away) },
+  ];
+}
