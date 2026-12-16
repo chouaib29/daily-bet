@@ -1,0 +1,18 @@
+.rewards{margin:4px 14px 12px;padding:12px;border:1px solid #27313e;border-radius:6px;background:#0d131b}
+.title{margin:0 0 8px;font:9px 'DM Mono',ui-monospace,monospace;letter-spacing:1px;color:#7b8595}
+.reward{width:100%;display:flex;justify-content:space-between;align-items:center;margin-top:6px;padding:9px 10px;border:1px solid #2c3846;border-radius:4px;background:#18212c;color:#dfe6ee;font-size:12px}
+.reward b{color:#5ae1a4}
+.reward:disabled{cursor:default;opacity:.55}
+.reward:disabled b{color:#8a96a4}
+.reward:not(:disabled):hover{border-color:#59e0a5;background:#1c3b31}
+.message{margin:8px 0 0;font-size:11px;color:#5de3a7;text-align:center}
+.unavailable{margin:10px 0 0;font-size:11px;color:#7b8595}
+.scoreGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.scoreGrid button{color:#b7c0cb;background:#18212c;border:1px solid #2c3846;border-radius:4px;display:flex;justify-content:space-between;align-items:center;padding:7px 9px;font-size:11px}
+.scoreGrid button b{color:#5ae1a4}
+.scoreGrid button:global(.chosen){border-color:#59e0a5;background:#1c3b31}
+.status_won{color:#58e2a4!important}
+.status_lost{color:#ff7b7b!important}
+.status_void{color:#f2c46b!important}
+.status_pending{color:#8fb7ff!important}
+@media(max-width:700px){.scoreGrid{grid-template-columns:repeat(2,1fr)}}
